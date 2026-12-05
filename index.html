@@ -1,0 +1,2226 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yamaha DG60FX-112 · DGF1UTIL SysEx Offset Analyzer</title>
+  <style>
+    /* =========================================================================
+       Design Tokens & Labor-/Engineering-UI (Offline-First, Zero CDN)
+       ========================================================================= */
+    :root {
+      --bg-app: #0a0d12;
+      --bg-panel: #11161f;
+      --bg-card: #161d29;
+      --bg-input: #0d1219;
+      --bg-hover: #1e2738;
+      --border-subtle: rgba(148, 163, 184, 0.15);
+      --border-strong: rgba(148, 163, 184, 0.28);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-cyan: #38bdf8;
+      --accent-cyan-soft: rgba(56, 189, 248, 0.14);
+      --accent-amber: #f59e0b;
+      --accent-amber-soft: rgba(245, 158, 11, 0.15);
+      --accent-emerald: #10b981;
+      --accent-emerald-soft: rgba(16, 185, 129, 0.15);
+      --accent-rose: #f43f5e;
+      --accent-rose-soft: rgba(244, 63, 94, 0.15);
+      --accent-purple: #a78bfa;
+      --accent-purple-soft: rgba(167, 139, 250, 0.15);
+      --radius-lg: 12px;
+      --radius-md: 9px;
+      --radius-sm: 6px;
+      --shadow-card: 0 12px 28px -14px rgba(0, 0, 0, 0.75);
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* =========================================================================
+       Header & MIDI-Port-Badge
+       ========================================================================= */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(10, 13, 18, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 12px 18px;
+    }
+
+    .header-inner {
+      max-width: 1520px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.06rem;
+      font-weight: 700;
+    }
+
+    .tag-pill {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-cyan-soft);
+      color: var(--accent-cyan);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+    }
+
+    .brand-sub {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .midi-badge-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 999px;
+      padding: 6px 12px;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .midi-badge-btn:hover {
+      background: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-amber);
+      box-shadow: 0 0 8px rgba(245, 158, 11, 0.6);
+      flex-shrink: 0;
+    }
+
+    .status-dot.is-connected {
+      background: var(--accent-emerald);
+      box-shadow: 0 0 8px rgba(16, 185, 129, 0.65);
+    }
+
+    .status-dot.is-partial {
+      background: var(--accent-cyan);
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
+    }
+
+    .status-dot.is-error {
+      background: var(--accent-rose);
+      box-shadow: 0 0 8px rgba(244, 63, 94, 0.65);
+    }
+
+    /* Aufklappbares MIDI-Port-Drawer-Panel */
+    .midi-drawer {
+      max-width: 1520px;
+      margin: 10px auto 0;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+      display: grid;
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .midi-drawer[hidden] {
+      display: none;
+    }
+
+    @media (min-width: 768px) {
+      .midi-drawer {
+        grid-template-columns: 1fr 1fr auto;
+        align-items: end;
+      }
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      letter-spacing: 0.02em;
+    }
+
+    .select-input,
+    .text-input {
+      width: 100%;
+      background: var(--bg-input);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 7px 10px;
+      font-family: var(--font-mono);
+      font-size: 0.79rem;
+    }
+
+    .select-input:focus,
+    .text-input:focus,
+    .btn:focus-visible {
+      outline: 2px solid var(--accent-cyan);
+      outline-offset: 1px;
+    }
+
+    /* =========================================================================
+       Buttons & Steuerelemente
+       ========================================================================= */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-panel);
+      color: var(--text-primary);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.08s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent-cyan-soft);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: rgba(56, 189, 248, 0.24);
+    }
+
+    .btn-emerald {
+      background: var(--accent-emerald-soft);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+
+    .btn-emerald:hover:not(:disabled) {
+      background: rgba(16, 185, 129, 0.24);
+    }
+
+    .btn-amber {
+      background: var(--accent-amber-soft);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
+
+    .btn-amber:hover:not(:disabled) {
+      background: rgba(245, 158, 11, 0.24);
+    }
+
+    .btn-rose {
+      background: var(--accent-rose-soft);
+      border-color: rgba(244, 63, 94, 0.45);
+      color: #fda4af;
+    }
+
+    .btn-rose:hover:not(:disabled) {
+      background: rgba(244, 63, 94, 0.24);
+    }
+
+    .btn-sm {
+      padding: 4px 9px;
+      font-size: 0.74rem;
+    }
+
+    /* =========================================================================
+       Hauptlayout & Cards
+       ========================================================================= */
+    .main-wrap {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 16px 18px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (min-width: 1024px) {
+      .grid-2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 15px 16px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 10px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 0.94rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-sub {
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* =========================================================================
+       Bulk-Dump-Monitor & Frame-Tabelle
+       ========================================================================= */
+    .rx-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 9px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+
+    .rx-banner.is-listening {
+      border-color: rgba(16, 185, 129, 0.5);
+      background: rgba(16, 185, 129, 0.08);
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      background: var(--bg-input);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+
+    th,
+    td {
+      padding: 7px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-subtle);
+      white-space: nowrap;
+    }
+
+    th {
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 0.71rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:hover td {
+      background: rgba(148, 163, 184, 0.05);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+
+    .badge-uall {
+      background: var(--accent-cyan-soft);
+      color: var(--accent-cyan);
+    }
+
+    .badge-util {
+      background: var(--accent-amber-soft);
+      color: var(--accent-amber);
+    }
+
+    .badge-uone {
+      background: var(--accent-purple-soft);
+      color: var(--accent-purple);
+    }
+
+    .badge-ok {
+      background: var(--accent-emerald-soft);
+      color: var(--accent-emerald);
+    }
+
+    .badge-err {
+      background: var(--accent-rose-soft);
+      color: var(--accent-rose);
+    }
+
+    /* =========================================================================
+       Slot A & Slot B Karten
+       ========================================================================= */
+    .slot-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .slot-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    @media (min-width: 640px) {
+      .slot-meta-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .meta-kv strong {
+      color: var(--text-primary);
+      display: block;
+      font-size: 0.8rem;
+    }
+
+    /* =========================================================================
+       Diff-Tabelle & Inline-Editor
+       ========================================================================= */
+    .diff-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-label input {
+      accent-color: var(--accent-cyan);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    .val-old {
+      color: #fda4af;
+      background: rgba(244, 63, 94, 0.12);
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+
+    .val-new {
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.14);
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+
+    .inline-hex-edit {
+      width: 56px;
+      background: var(--bg-panel);
+      color: var(--accent-amber);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-radius: 4px;
+      padding: 3px 6px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      text-align: center;
+    }
+
+    /* =========================================================================
+       Hex-Dump-Komplettansicht
+       ========================================================================= */
+    .hex-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.73rem;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+    }
+
+    .hex-view {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      line-height: 1.75;
+      max-height: 360px;
+      overflow: auto;
+    }
+
+    .hex-row {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.06);
+      padding: 1px 0;
+    }
+
+    .hex-addr {
+      color: var(--text-muted);
+      min-width: 78px;
+      user-select: none;
+    }
+
+    .hex-bytes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .hex-byte {
+      padding: 1px 4px;
+      border-radius: 3px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: transform 0.06s ease, border-color 0.1s ease;
+    }
+
+    .hex-byte:hover {
+      border-color: var(--text-primary);
+    }
+
+    .hb-header {
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+    }
+
+    .hb-tag {
+      background: rgba(167, 139, 250, 0.2);
+      color: #ddd6fe;
+      font-weight: 700;
+    }
+
+    .hb-payload {
+      color: #cbd5e1;
+    }
+
+    .hb-diff {
+      background: rgba(245, 158, 11, 0.26);
+      color: #fde68a;
+      border-color: rgba(245, 158, 11, 0.65);
+      font-weight: 700;
+    }
+
+    .hb-csum {
+      background: rgba(16, 185, 129, 0.2);
+      color: #6ee7b7;
+      font-weight: 700;
+    }
+
+    .hb-end {
+      background: rgba(244, 63, 94, 0.2);
+      color: #fda4af;
+      font-weight: 700;
+    }
+
+    .hex-ascii {
+      color: var(--text-muted);
+      min-width: 136px;
+      letter-spacing: 0.04em;
+      display: none;
+    }
+
+    @media (min-width: 900px) {
+      .hex-ascii {
+        display: inline-block;
+      }
+    }
+
+    /* =========================================================================
+       Sende- & Sicherheitsbereich + Aktivitätslog
+       ========================================================================= */
+    .safety-box {
+      background: rgba(245, 158, 11, 0.09);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: var(--radius-md);
+      padding: 11px 13px;
+      font-size: 0.79rem;
+      color: #fde68a;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .csum-formula-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 9px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+    }
+
+    .log-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      height: 165px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .log-entry {
+      display: flex;
+      gap: 8px;
+      line-height: 1.45;
+    }
+
+    .log-ts {
+      color: var(--text-muted);
+    }
+
+    .log-tag-rx { color: var(--accent-cyan); font-weight: 700; }
+    .log-tag-tx { color: var(--accent-emerald); font-weight: 700; }
+    .log-tag-sys { color: var(--accent-amber); font-weight: 700; }
+    .log-tag-err { color: var(--accent-rose); font-weight: 700; }
+  </style>
+</head>
+<body>
+  <!-- =======================================================================
+       1. Kompakter Header mit Statuspunkt & Aufklapp-MIDI-Port-Manager
+       ======================================================================= -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-wrap">
+        <div class="brand-title">
+          <span>Yamaha DG60FX-112 · DGF1UTIL Offset Analyzer</span>
+          <span class="tag-pill">SysEx Reverse-Engineering Lab</span>
+        </div>
+        <div class="brand-sub">
+          Bulk-Dump-Empfang (0xFE-gefiltert), DGF1UTIL-Extraktion, Hex-Diff (ohne Checksumme) &amp; isolierter UTIL-Rückversand
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="btnToggleMidiDrawer" class="midi-badge-btn" aria-expanded="false" aria-controls="midiDrawer">
+          <span id="midiStatusDot" class="status-dot"></span>
+          <span id="midiStatusLabel">MIDI: Initialisiere…</span>
+          <span aria-hidden="true">▾</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Aufklappbereich für geräteunabhängige Input/Output-Auswahl -->
+    <div id="midiDrawer" class="midi-drawer" hidden>
+      <div class="field-group">
+        <label class="field-label" for="selectMidiIn">MIDI Input (Empfang vom DG60FX-112)</label>
+        <select id="selectMidiIn" class="select-input">
+          <option value="">Kein MIDI-Input gewählt</option>
+        </select>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="selectMidiOut">MIDI Output (Senden an DG60FX-112)</label>
+        <select id="selectMidiOut" class="select-input">
+          <option value="">Kein MIDI-Output gewählt</option>
+        </select>
+      </div>
+
+      <div class="btn-row">
+        <button type="button" id="btnReconnectMidi" class="btn btn-primary">Ports neu scannen</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <!-- =====================================================================
+         2. Bulk-Dump-Empfang & Frame-Inspektor
+         ===================================================================== -->
+    <section class="panel" aria-label="Bulk-Dump-Empfang und Frame-Analyse">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">1. Bulk-Dump-Empfang &amp; SysEx-Stream-Rekonstruktion</h2>
+          <div class="panel-sub">
+            Filtert 0xFE Active Sensing global, puffert SysEx-Blöcke von F0 bis F7 und erkennt das Dump-Ende automatisch beim Eintreffen von <code>DGF1UTIL</code>.
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" id="btnStartBulkRx" class="btn btn-emerald">Bulk-Empfang starten</button>
+          <button type="button" id="btnStopBulkRx" class="btn btn-rose" disabled>Empfang stoppen</button>
+          <button type="button" id="btnLoadDemoStream" class="btn btn-amber">Demo-Bulk-Stream laden (6 Frames)</button>
+          <label class="btn" for="fileImportStream" style="margin:0;">
+            .syx / .json Stream laden
+            <input type="file" id="fileImportStream" accept=".syx,.mid,.bin,.json" hidden />
+          </label>
+          <button type="button" id="btnExportFullBackup" class="btn btn-primary" disabled>
+            Komplettes Backup (.syx) sichern
+          </button>
+        </div>
+      </div>
+
+      <div id="rxStatusBanner" class="rx-banner">
+        <span id="rxStatusText">Bereit. Klicke „Bulk-Empfang starten“ und löse am DG60FX-112 den Bulk-Dump aus (oder lade eine .syx-Datei).</span>
+        <span id="rxCounterText">Frames: 0 · 0xFE gefiltert: 0</span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Kennung (Offset 6..13)</th>
+              <th>Gesamt-Bytes</th>
+              <th>Header-Len (MSB/LSB)</th>
+              <th>Payload-Bytes</th>
+              <th>Checksumme</th>
+              <th>Aktion</th>
+            </tr>
+          </thead>
+          <tbody id="framesTableBody">
+            <tr>
+              <td colspan="7" style="color: var(--text-muted); text-align: center; padding: 14px;">
+                Noch keine SysEx-Frames im aktuellen Puffer.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         3. Speicher-Slots: Slot A (Referenz-Dump) & Slot B (Geänderter Dump)
+         ===================================================================== -->
+    <section class="grid-2" aria-label="Referenz- und Vergleichs-Slots">
+      <!-- Slot A: Referenz-Dump -->
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Slot A · Referenz-Dump (<code>DGF1UTIL</code>)</h2>
+            <div class="panel-sub">Ausgangszustand vor einer Änderung am Amp (z. B. Wah, Q, PC-Map, Scaling)</div>
+          </div>
+          <span id="slotABadge" class="badge badge-err">Leer</span>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" id="btnAssignRxToA" class="btn btn-primary btn-sm" disabled>
+            Letzten empfangenen UTIL → Slot A
+          </button>
+          <label class="btn btn-sm" for="fileUploadSlotA" style="margin:0;">
+            Datei laden (.syx/.json)
+            <input type="file" id="fileUploadSlotA" accept=".syx,.bin,.json" hidden />
+          </label>
+          <button type="button" id="btnExportSlotA" class="btn btn-sm" disabled>Export .syx</button>
+        </div>
+
+        <div class="slot-box">
+          <div class="slot-meta-grid" id="slotAMeta">
+            <div class="meta-kv"><span>Quelle</span><strong>—</strong></div>
+            <div class="meta-kv"><span>Frame-Größe</span><strong>0 Bytes</strong></div>
+            <div class="meta-kv"><span>Payload (ab 14)</span><strong>0 Bytes</strong></div>
+            <div class="meta-kv"><span>Checksumme</span><strong>—</strong></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Slot B: Geänderter Dump -->
+      <article class="panel">
+        <div class="panel-header">
+          <div>
+            <h2 class="panel-title">Slot B · Geänderter Dump (<code>DGF1UTIL</code>)</h2>
+            <div class="panel-sub">Zustand nach Änderung eines einzelnen Parameters am DG60FX-112</div>
+          </div>
+          <span id="slotBBadge" class="badge badge-err">Leer</span>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" id="btnAssignRxToB" class="btn btn-primary btn-sm" disabled>
+            Letzten empfangenen UTIL → Slot B
+          </button>
+          <button type="button" id="btnCloneAToB" class="btn btn-sm" disabled>
+            Slot A → Slot B kopieren
+          </button>
+          <label class="btn btn-sm" for="fileUploadSlotB" style="margin:0;">
+            Datei laden (.syx/.json)
+            <input type="file" id="fileUploadSlotB" accept=".syx,.bin,.json" hidden />
+          </label>
+          <button type="button" id="btnExportSlotB" class="btn btn-sm" disabled>Export .syx</button>
+        </div>
+
+        <div class="slot-box">
+          <div class="slot-meta-grid" id="slotBMeta">
+            <div class="meta-kv"><span>Quelle</span><strong>—</strong></div>
+            <div class="meta-kv"><span>Frame-Größe</span><strong>0 Bytes</strong></div>
+            <div class="meta-kv"><span>Payload (ab 14)</span><strong>0 Bytes</strong></div>
+            <div class="meta-kv"><span>Checksumme</span><strong>—</strong></div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- =====================================================================
+         4. Offset-Diff-Analyse (Slot A vs. Slot B, ohne Checksumme)
+         ===================================================================== -->
+    <section class="panel" aria-label="Offset-Diff-Analyse">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">2. Offset-Diff · Referenz (Slot A) vs. Geändert (Slot B)</h2>
+          <div class="panel-sub">
+            Vergleicht jeden Byte-Offset im <code>DGF1UTIL</code>-Frame und schließt das Checksummen-Byte (<code>length - 2</code>) standardmäßig aus.
+          </div>
+        </div>
+
+        <div class="diff-controls">
+          <label class="checkbox-label" for="chkExcludeChecksum">
+            <input type="checkbox" id="chkExcludeChecksum" checked />
+            <span>Checksumme (<code>length - 2</code>) im Diff ignorieren</span>
+          </label>
+          <span id="diffSummaryBadge" class="badge badge-uall">0 Unterschiede</span>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Frame-Offset</th>
+              <th>Payload-Offset (ab 14)</th>
+              <th>Bereichs-Zuordnung (Heuristik)</th>
+              <th>Slot A (Referenz)</th>
+              <th>Slot B (Geändert)</th>
+              <th>Delta</th>
+              <th>Slot B direkt editieren (Hex)</th>
+            </tr>
+          </thead>
+          <tbody id="diffTableBody">
+            <tr>
+              <td colspan="7" style="color: var(--text-muted); text-align: center; padding: 14px;">
+                Lade oder empfange einen <code>DGF1UTIL</code>-Frame in Slot A und Slot B, um geänderte Offsets anzuzeigen.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         5. Hex-Dump-Komplettansicht & Inline-Byte-Editor (Slot B)
+         ===================================================================== -->
+    <section class="panel" aria-label="Hex-Dump-Komplettansicht">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">3. Hex-Dump-Komplettansicht (Slot B · klickbar zum Bearbeiten)</h2>
+          <div class="panel-sub">
+            Klicke ein beliebiges Payload-Byte an, um seinen 7-Bit-Wert (<code>00..7F</code>) zu ändern – die Yamaha-Checksumme wird automatisch neu berechnet.
+          </div>
+        </div>
+
+        <div class="hex-legend">
+          <span class="legend-item"><span class="legend-swatch hb-header"></span>Header (0..5)</span>
+          <span class="legend-item"><span class="legend-swatch hb-tag"></span>Kennung DGF1UTIL (6..13)</span>
+          <span class="legend-item"><span class="legend-swatch hb-diff"></span>Geänderter Offset</span>
+          <span class="legend-item"><span class="legend-swatch hb-csum"></span>Checksumme</span>
+          <span class="legend-item"><span class="legend-swatch hb-end"></span>F7 Ende</span>
+        </div>
+      </div>
+
+      <div id="hexDumpContainer" class="hex-view">
+        <span style="color: var(--text-muted);">Kein DGF1UTIL-Frame in Slot B geladen.</span>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         6. Checksummen-Verifikation & Isoliertes Zurücksenden an den Amp
+         ===================================================================== -->
+    <section class="panel" aria-label="Isoliertes Zurücksenden von DGF1UTIL">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">4. Checksummen-Berechnung &amp; Isoliertes Zurücksenden (<code>DGF1UTIL</code>)</h2>
+          <div class="panel-sub">
+            Sendet ausschließlich den zusammenhängenden <code>DGF1UTIL</code>-Block (<code>F0 ... F7</code>) ohne <code>DGF1UALL</code>-Patch-Daten.
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" id="btnSendUtilToAmp" class="btn btn-amber" disabled>
+            Nur DGF1UTIL an Amp senden
+          </button>
+        </div>
+      </div>
+
+      <div class="safety-box">
+        <strong>Sicherheitshinweis für Reverse-Engineering-Tests am DG60FX-112:</strong>
+        <span>
+          1. Sichere vor dem Zurücksenden oben über <em>„Komplettes Backup (.syx) sichern“</em> einen vollständigen Bulk-Dump (alle 6 Frames inkl. <code>DGF1UALL</code>), damit deine 90 User-Patches jederzeit wiederherstellbar sind.<br />
+          2. Prüfe nach dem Senden von <code>DGF1UTIL</code> am Amp, ob die globale Einstellung übernommen wurde und die gespeicherten User-Patches unverändert geblieben sind.
+        </span>
+      </div>
+
+      <div class="csum-formula-bar">
+        <div>
+          <label for="selectChecksumMode" style="color: var(--text-secondary); margin-right: 6px;">Yamaha Checksummen-Bereich:</label>
+          <select id="selectChecksumMode" class="select-input" style="width: auto; display: inline-block;">
+            <option value="from_tag">Ab Kennung DGF1UTIL (Offset 6 .. length-3) — Standard DG-Serie</option>
+            <option value="from_len">Ab Längenfeld (Offset 4 .. length-3)</option>
+            <option value="from_payload">Nur Payload (Offset 14 .. length-3)</option>
+          </select>
+        </div>
+        <div id="checksumVerificationText" style="color: var(--text-secondary);">
+          Checksumme: —
+        </div>
+      </div>
+
+      <!-- Aktivitäts- & MIDI-Protokoll -->
+      <div class="panel-header" style="border-bottom: none; padding-bottom: 0; padding-top: 4px;">
+        <span class="field-label">SysEx- &amp; MIDI-Protokoll</span>
+        <button type="button" id="btnClearLog" class="btn btn-sm">Log leeren</button>
+      </div>
+      <div id="activityLog" class="log-box" role="log" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =====================================================================
+         1. Konstanten & App-Zustand
+         ===================================================================== */
+      const MIDI_PREF_KEY = "dg60fx.utilAnalyzer.midiPorts.v1";
+      const TAG_UONE = "DGF1UONE";
+      const TAG_UALL = "DGF1UALL";
+      const TAG_UTIL = "DGF1UTIL";
+
+      const state = {
+        midi: {
+          access: null,
+          selectedIn: loadSavedPortPref("in"),   // { id, name, manufacturer, index }
+          selectedOut: loadSavedPortPref("out"), // { id, name, manufacturer, index }
+          activeIn: null,
+          activeOut: null,
+          rebindTimer: null,
+          sysexBuffer: [],                       // Puffer für zerstückelte SysEx-Streams (0xF0 .. 0xF7)
+          inSysex: false,
+        },
+        rx: {
+          listening: false,
+          activeSensingFiltered: 0,
+          frames: [],                            // Array<{ index, tag, bytes: Uint8Array, headerLen, payloadLen, csumByte, calcCsum, csumValid }>
+          lastUtilBytes: null,                   // Uint8Array des zuletzt empfangenen DGF1UTIL-Frames
+        },
+        slotA: null,                             // { name: string, bytes: Uint8Array }
+        slotB: null,                             // { name: string, bytes: Uint8Array }
+        excludeChecksumInDiff: true,
+        checksumMode: "from_tag",                // 'from_tag' | 'from_len' | 'from_payload'
+      };
+
+      /* =====================================================================
+         2. Geräteunabhängiger Web-MIDI Port-Manager (0xFE-Filter + F0..F7 Puffer)
+         ===================================================================== */
+      function loadSavedPortPref(kind) {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(MIDI_PREF_KEY) || "{}");
+          return parsed[kind] || null;
+        } catch {
+          return null;
+        }
+      }
+
+      function savePortPrefs() {
+        try {
+          localStorage.setItem(
+            MIDI_PREF_KEY,
+            JSON.stringify({
+              in: state.midi.selectedIn,
+              out: state.midi.selectedOut,
+            })
+          );
+        } catch {
+          // Speicherfehler ignorieren
+        }
+      }
+
+      function portToDescriptor(port, index) {
+        return {
+          id: port.id,
+          name: port.name || "",
+          manufacturer: port.manufacturer || "",
+          index,
+        };
+      }
+
+      function resolvePortFromMap(portsMap, pref) {
+        const connected = Array.from(portsMap.values()).filter((p) => p.state === "connected");
+        if (connected.length === 0) return null;
+
+        if (pref) {
+          // 1. Exakte ID
+          if (pref.id) {
+            const byId = connected.find((p) => p.id === pref.id);
+            if (byId) return byId;
+          }
+          // 2. Name + Hersteller (übersteht neue port.id nach Standby / Re-Enumerate)
+          if (pref.name) {
+            const byName = connected.filter(
+              (p) => p.name === pref.name && (!pref.manufacturer || p.manufacturer === pref.manufacturer)
+            );
+            if (byName.length === 1) return byName[0];
+            if (byName.length > 1 && typeof pref.index === "number" && byName[pref.index]) {
+              return byName[pref.index];
+            }
+            if (byName.length > 0) return byName[0];
+          }
+          // 3. Index-Fallback
+          if (typeof pref.index === "number" && connected[pref.index]) {
+            return connected[pref.index];
+          }
+        }
+
+        // Kein gespeicherter Port: bei genau einem realen Gerät automatisch übernehmen
+        const realDevices = connected.filter((p) => !/midi\s*through/i.test(p.name));
+        if (realDevices.length === 1) return realDevices[0];
+
+        return null;
+      }
+
+      async function ensurePortOpen(port) {
+        if (!port) return null;
+        if (port.connection !== "open") {
+          await port.open().catch(() => {});
+        }
+        return port;
+      }
+
+      function handleIncomingMidiData(data) {
+        if (!data || data.length === 0) return;
+
+        // Byte-für-Byte-Verarbeitung: filtert 0xFE global aus und baut F0..F7-Blöcke zusammen
+        for (let i = 0; i < data.length; i++) {
+          const byte = data[i];
+
+          // 1. Globaler Filter für Active Sensing (0xFE) – darf SysEx-Streams nicht zerreißen
+          if (byte === 0xfe) {
+            state.rx.activeSensingFiltered += 1;
+            updateRxBanner();
+            continue;
+          }
+
+          // 2. Andere Echtzeit-Bytes (0xF8..0xFF außer 0xF7) ignorieren, ohne laufendes SysEx abzubrechen
+          if (byte >= 0xf8 && byte !== 0xff) {
+            continue;
+          }
+
+          // 3. SysEx-Start (0xF0)
+          if (byte === 0xf0) {
+            state.midi.sysexBuffer = [0xf0];
+            state.midi.inSysex = true;
+            continue;
+          }
+
+          // 4. SysEx-Ende (0xF7)
+          if (byte === 0xf7) {
+            if (state.midi.inSysex) {
+              state.midi.sysexBuffer.push(0xf7);
+              const completeFrame = new Uint8Array(state.midi.sysexBuffer);
+              state.midi.sysexBuffer = [];
+              state.midi.inSysex = false;
+              onCompleteSysExFrameReceived(completeFrame);
+            }
+            continue;
+          }
+
+          // 5. Datenbytes innerhalb eines SysEx-Frames sammeln
+          if (state.midi.inSysex) {
+            if (byte <= 0x7f) {
+              state.midi.sysexBuffer.push(byte);
+            } else {
+              // Unerwartetes Statusbyte beendet unvollständigen SysEx-Puffer sauber
+              state.midi.sysexBuffer = [];
+              state.midi.inSysex = false;
+            }
+          }
+        }
+      }
+
+      function bindInputPort(port) {
+        if (state.midi.activeIn && state.midi.activeIn !== port) {
+          state.midi.activeIn.onmidimessage = null;
+        }
+        state.midi.activeIn = port;
+        if (!port) return;
+
+        port.onmidimessage = (event) => {
+          handleIncomingMidiData(event.data);
+        };
+      }
+
+      async function syncMidiPorts() {
+        const access = state.midi.access;
+        if (!access) {
+          updateMidiHeaderUi();
+          return;
+        }
+
+        const nextIn = resolvePortFromMap(access.inputs, state.midi.selectedIn);
+        const nextOut = resolvePortFromMap(access.outputs, state.midi.selectedOut);
+
+        if (nextIn !== state.midi.activeIn) {
+          bindInputPort(nextIn);
+        }
+        if (nextIn) {
+          await ensurePortOpen(nextIn);
+          const allInputs = Array.from(access.inputs.values());
+          state.midi.selectedIn = portToDescriptor(nextIn, allInputs.indexOf(nextIn));
+        }
+
+        state.midi.activeOut = nextOut;
+        if (nextOut) {
+          await ensurePortOpen(nextOut);
+          const allOutputs = Array.from(access.outputs.values());
+          state.midi.selectedOut = portToDescriptor(nextOut, allOutputs.indexOf(nextOut));
+        }
+
+        if (nextIn || nextOut) {
+          savePortPrefs();
+        }
+
+        renderMidiDropdowns();
+        updateMidiHeaderUi();
+      }
+
+      function scheduleMidiSync(delayMs = 140) {
+        window.clearTimeout(state.midi.rebindTimer);
+        state.midi.rebindTimer = window.setTimeout(() => {
+          syncMidiPorts();
+        }, delayMs);
+      }
+
+      async function initWebMidi() {
+        if (!navigator.requestMIDIAccess) {
+          updateMidiHeaderUi("Web MIDI wird von diesem Browser nicht unterstützt");
+          appendLog("ERR", "Browser unterstützt navigator.requestMIDIAccess nicht – Datei-Import & Demo-Modus stehen bereit.");
+          return;
+        }
+
+        try {
+          const access = await navigator.requestMIDIAccess({ sysex: true });
+          state.midi.access = access;
+          access.onstatechange = () => scheduleMidiSync(140);
+
+          document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible") scheduleMidiSync(160);
+          });
+          window.addEventListener("focus", () => scheduleMidiSync(160));
+
+          await syncMidiPorts();
+          appendLog("SYS", "Web MIDI mit SysEx-Unterstützung initialisiert (Auto-Reconnect aktiv).");
+        } catch (err) {
+          updateMidiHeaderUi("MIDI-Zugriff verweigert");
+          appendLog("ERR", `Web MIDI Zugriff fehlgeschlagen: ${err && err.message ? err.message : "Zugriff abgelehnt"}`);
+        }
+      }
+
+      async function sendSysExBytes(bytes) {
+        if (!state.midi.activeOut || state.midi.activeOut.state !== "connected" || state.midi.activeOut.connection !== "open") {
+          await syncMidiPorts();
+        }
+        if (!state.midi.activeOut || state.midi.activeOut.state !== "connected") {
+          return false;
+        }
+        state.midi.activeOut.send(bytes);
+        return true;
+      }
+
+      /* =====================================================================
+         3. SysEx-Analyse, Checksummen & DGF1UTIL-Extraktion
+         ===================================================================== */
+      function extractAsciiTag(bytes) {
+        if (!bytes || bytes.length < 14) return "UNBEKANNT";
+        let tag = "";
+        for (let i = 6; i < 14; i++) {
+          const ch = bytes[i];
+          tag += ch >= 32 && ch <= 126 ? String.fromCharCode(ch) : ".";
+        }
+        return tag;
+      }
+
+      /**
+       * Berechnet die Yamaha-7-Bit-Checksumme: (128 - (sum & 0x7F)) & 0x7F
+       * Je nach Modus ab Offset 6 (Kennung DGF1UTIL), Offset 4 (Längenfeld) oder Offset 14 (Payload)
+       * bis einschließlich length - 3 (unmittelbar vor dem Checksummen-Byte).
+       */
+      function computeYamahaChecksum(bytes, mode = state.checksumMode) {
+        if (!bytes || bytes.length < 16) return 0;
+        let startIdx = 6;
+        if (mode === "from_len") startIdx = 4;
+        else if (mode === "from_payload") startIdx = 14;
+
+        const endIdx = bytes.length - 3; // letztes Byte vor Checksumme (length - 2) und F7 (length - 1)
+        let sum = 0;
+        for (let i = startIdx; i <= endIdx; i++) {
+          sum = (sum + (bytes[i] & 0x7f)) & 0x7f;
+        }
+        return (128 - sum) & 0x7f;
+      }
+
+      function analyzeSysExFrame(bytes, index = 1) {
+        const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+        const tag = extractAsciiTag(arr);
+        const headerLen = arr.length >= 6 ? ((arr[4] & 0x7f) << 7) | (arr[5] & 0x7f) : 0;
+        const payloadLen = arr.length >= 16 ? arr.length - 16 : 0;
+        const csumByte = arr.length >= 2 ? arr[arr.length - 2] : 0;
+        const calcCsum = computeYamahaChecksum(arr, state.checksumMode);
+        const csumValid = arr.length >= 16 && arr[0] === 0xf0 && arr[arr.length - 1] === 0xf7 && csumByte === calcCsum;
+
+        return {
+          index,
+          tag,
+          bytes: arr,
+          headerLen,
+          payloadLen,
+          csumByte,
+          calcCsum,
+          csumValid,
+        };
+      }
+
+      function toHex(byteVal) {
+        return (byteVal & 0xff).toString(16).toUpperCase().padStart(2, "0");
+      }
+
+      function toBin7(byteVal) {
+        return (byteVal & 0x7f).toString(2).padStart(7, "0");
+      }
+
+      /**
+       * Heuristische Bereichs-Zuordnung innerhalb des DGF1UTIL-Frames:
+       * - 0..5: SysEx-Header (F0 43 0n 7E MSB LSB)
+       * - 6..13: Kennung DGF1UTIL
+       * - 14..103 (Payload 0..89): RX-Mapping-Tabelle (90 Einträge)
+       * - 104..193 (Payload 90..179): TX-Mapping-Tabelle (90 Einträge)
+       * - 194..377 (Payload 180..363): PC-to-Patch-Mapping (184-Byte-Bereich)
+       * - ab 378 (Payload >= 364): Globale Parameter (Wah, Q, Scaling, System)
+       */
+      function describeUtilOffsetZone(frameOffset, totalLength) {
+        if (frameOffset === 0) return "SysEx Start (F0)";
+        if (frameOffset >= 1 && frameOffset <= 5) return "Yamaha DG Header (ID / ByteCount)";
+        if (frameOffset >= 6 && frameOffset <= 13) return "Block-Kennung (DGF1UTIL)";
+        if (frameOffset === totalLength - 2) return "Checksumme (length - 2)";
+        if (frameOffset === totalLength - 1) return "SysEx Ende (F7)";
+
+        const pOff = frameOffset - 14;
+        if (pOff >= 0 && pOff < 90) {
+          return `RX-Tabelle · Eintrag #${pOff + 1} (0..89)`;
+        }
+        if (pOff >= 90 && pOff < 180) {
+          return `TX-Tabelle · Eintrag #${pOff - 90 + 1} (90..179)`;
+        }
+        if (pOff >= 180 && pOff < 364) {
+          return `PC-to-Patch-Map · Byte +${pOff - 180} (184B-Bereich)`;
+        }
+        return `Global / Utility-Parameter · Payload +${pOff}`;
+      }
+
+      /* =====================================================================
+         4. Bulk-Dump-Empfang & Stream-Import/Export
+         ===================================================================== */
+      function startBulkReceive() {
+        state.rx.listening = true;
+        state.rx.frames = [];
+        state.rx.lastUtilBytes = null;
+        state.midi.sysexBuffer = [];
+        state.midi.inSysex = false;
+
+        document.getElementById("btnStartBulkRx").disabled = true;
+        document.getElementById("btnStopBulkRx").disabled = false;
+        document.getElementById("btnExportFullBackup").disabled = true;
+
+        renderFramesTable();
+        updateRxBanner();
+        appendLog("RX", "Bulk-Dump-Empfang gestartet – warte auf SysEx-Frames vom DG60FX-112…");
+      }
+
+      function stopBulkReceive(reasonText = "Bulk-Empfang manuell beendet.") {
+        state.rx.listening = false;
+        document.getElementById("btnStartBulkRx").disabled = false;
+        document.getElementById("btnStopBulkRx").disabled = true;
+        updateRxBanner(reasonText);
+      }
+
+      function onCompleteSysExFrameReceived(frameBytes) {
+        const frameInfo = analyzeSysExFrame(frameBytes, state.rx.frames.length + 1);
+
+        // Auch wenn nicht explizit "Start" gedrückt wurde, protokollieren wir eingehende DG-Frames mit
+        state.rx.frames.push(frameInfo);
+        appendLog(
+          "RX",
+          `Frame #${frameInfo.index}: ${frameInfo.tag} · ${frameInfo.bytes.length} Bytes (Payload ${frameInfo.payloadLen} B, HeaderLen ${frameInfo.headerLen}, CSUM ${frameInfo.csumValid ? "OK" : "ABWEICHUNG"})`
+        );
+
+        if (frameInfo.tag === TAG_UTIL) {
+          state.rx.lastUtilBytes = new Uint8Array(frameInfo.bytes);
+          document.getElementById("btnAssignRxToA").disabled = false;
+          document.getElementById("btnAssignRxToB").disabled = false;
+
+          // Automatischer Abschluss des Bulk-Dumps beim Eintreffen von DGF1UTIL am Strom-Ende
+          if (state.rx.listening) {
+            stopBulkReceive(
+              `Dump automatisch abgeschlossen: DGF1UTIL (${frameInfo.bytes.length} Bytes) nach ${state.rx.frames.length} Frame(s) empfangen.`
+            );
+            appendLog("SYS", "DGF1UTIL-Abschlussframe erkannt – Bulk-Empfang automatisch beendet.");
+          }
+        }
+
+        document.getElementById("btnExportFullBackup").disabled = state.rx.frames.length === 0;
+        renderFramesTable();
+        updateRxBanner();
+      }
+
+      function parseSysExStreamBlob(uint8Array) {
+        const frames = [];
+        let buf = [];
+        let inside = false;
+
+        for (let i = 0; i < uint8Array.length; i++) {
+          const b = uint8Array[i];
+          if (b === 0xfe) continue;
+          if (b === 0xf0) {
+            buf = [0xf0];
+            inside = true;
+          } else if (b === 0xf7 && inside) {
+            buf.push(0xf7);
+            frames.push(new Uint8Array(buf));
+            buf = [];
+            inside = false;
+          } else if (inside && b <= 0x7f) {
+            buf.push(b);
+          }
+        }
+        return frames;
+      }
+
+      async function handleStreamFileImport(file) {
+        if (!file) return;
+        const rawBytes = await readSysExOrJsonFile(file);
+        if (!rawBytes || rawBytes.length === 0) {
+          appendLog("ERR", `Datei "${file.name}" enthielt keine gültigen SysEx-Bytes.`);
+          return;
+        }
+
+        const extractedFrames = parseSysExStreamBlob(rawBytes);
+        if (extractedFrames.length === 0) {
+          appendLog("ERR", `Keine F0..F7 SysEx-Frames in "${file.name}" gefunden.`);
+          return;
+        }
+
+        state.rx.frames = [];
+        state.rx.lastUtilBytes = null;
+        for (const f of extractedFrames) {
+          const info = analyzeSysExFrame(f, state.rx.frames.length + 1);
+          state.rx.frames.push(info);
+          if (info.tag === TAG_UTIL) {
+            state.rx.lastUtilBytes = new Uint8Array(info.bytes);
+          }
+        }
+
+        document.getElementById("btnExportFullBackup").disabled = state.rx.frames.length === 0;
+        document.getElementById("btnAssignRxToA").disabled = !state.rx.lastUtilBytes;
+        document.getElementById("btnAssignRxToB").disabled = !state.rx.lastUtilBytes;
+
+        renderFramesTable();
+        updateRxBanner(`Importiert aus "${file.name}": ${state.rx.frames.length} Frame(s).`);
+        appendLog("SYS", `${state.rx.frames.length} SysEx-Frame(s) aus "${file.name}" geladen.`);
+      }
+
+      async function readSysExOrJsonFile(file) {
+        if (file.name.toLowerCase().endsWith(".json")) {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          if (Array.isArray(parsed)) return new Uint8Array(parsed);
+          if (parsed && Array.isArray(parsed.bytes)) return new Uint8Array(parsed.bytes);
+          if (parsed && Array.isArray(parsed.utilBytes)) return new Uint8Array(parsed.utilBytes);
+          return null;
+        }
+        const buf = await file.arrayBuffer();
+        return new Uint8Array(buf);
+      }
+
+      function downloadUint8Array(bytes, filename) {
+        const blob = new Blob([bytes], { type: "application/octet-stream" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function exportFullBackupSyx() {
+        if (state.rx.frames.length === 0) return;
+        const totalLen = state.rx.frames.reduce((acc, f) => acc + f.bytes.length, 0);
+        const combined = new Uint8Array(totalLen);
+        let offset = 0;
+        for (const f of state.rx.frames) {
+          combined.set(f.bytes, offset);
+          offset += f.bytes.length;
+        }
+        const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+        downloadUint8Array(combined, `DG60FX_FullBulkBackup_${stamp}.syx`);
+        appendLog("SYS", `Komplettes Backup (${totalLen} Bytes, ${state.rx.frames.length} Frames) als .syx exportiert.`);
+      }
+
+      /* =====================================================================
+         5. Demo-Bulk-Generator (5x DGF1UALL + 1x DGF1UTIL zum sofortigen Testen)
+         ===================================================================== */
+      function buildSyntheticFrame(tagString, payloadBytes) {
+        const payloadLen = payloadBytes.length;
+        // Header: F0 43 00 7E <MSB> <LSB> <8-Byte Tag> <Payload> <Checksum> F7
+        const byteCount = 8 + payloadLen;
+        const msb = (byteCount >> 7) & 0x7f;
+        const lsb = byteCount & 0x7f;
+
+        const totalLen = 6 + 8 + payloadLen + 2;
+        const frame = new Uint8Array(totalLen);
+        frame[0] = 0xf0;
+        frame[1] = 0x43;
+        frame[2] = 0x00;
+        frame[3] = 0x7e;
+        frame[4] = msb;
+        frame[5] = lsb;
+
+        for (let i = 0; i < 8; i++) {
+          frame[6 + i] = tagString.charCodeAt(i) & 0x7f;
+        }
+        frame.set(payloadBytes, 14);
+        frame[totalLen - 2] = computeYamahaChecksum(frame, state.checksumMode);
+        frame[totalLen - 1] = 0xf7;
+        return frame;
+      }
+
+      function loadDemoBulkStream() {
+        // 5 realistische DGF1UALL-Frames + 1 DGF1UTIL-Abschlussframe (384 Bytes Payload = 400 Bytes gesamt)
+        const frames = [];
+        for (let part = 0; part < 5; part++) {
+          const patchPayload = new Uint8Array(512);
+          patchPayload[0] = part;
+          for (let j = 1; j < patchPayload.length; j++) {
+            patchPayload[j] = (part * 17 + j) & 0x7f;
+          }
+          frames.push(buildSyntheticFrame(TAG_UALL, patchPayload));
+        }
+
+        // DGF1UTIL Referenz-Payload: 90 RX + 90 TX + 184 PC-Map + 20 Global-Bytes = 384 Bytes
+        const utilPayloadRef = new Uint8Array(384);
+        for (let i = 0; i < 90; i++) utilPayloadRef[i] = i & 0x7f;               // RX-Tabelle (0..89)
+        for (let i = 0; i < 90; i++) utilPayloadRef[90 + i] = i & 0x7f;          // TX-Tabelle (90..179)
+        for (let i = 0; i < 184; i++) utilPayloadRef[180 + i] = (i % 90) & 0x7f; // PC-Map (180..363)
+        // Global-Parameter (364..383): z. B. Wah-Kurve, Q-Faktor, Master-Scaling
+        utilPayloadRef[364] = 0x01; // Wah Mode
+        utilPayloadRef[365] = 0x28; // Wah Q = 40
+        utilPayloadRef[366] = 0x40; // Scaling Center = 64
+        utilPayloadRef[367] = 0x7f; // Global Level = 127
+
+        const utilFrameRef = buildSyntheticFrame(TAG_UTIL, utilPayloadRef);
+        frames.push(utilFrameRef);
+
+        // Variierter Vergleichs-UTIL-Frame (simuliert 3 geänderte Offsets am Amp)
+        const utilPayloadMod = new Uint8Array(utilPayloadRef);
+        utilPayloadMod[182] = 0x15; // PC #3 -> Patch 21 statt 2
+        utilPayloadMod[365] = 0x52; // Wah Q erhöht von 0x28 (40) auf 0x52 (82)
+        utilPayloadMod[366] = 0x50; // Scaling von 0x40 (64) auf 0x50 (80)
+        const utilFrameMod = buildSyntheticFrame(TAG_UTIL, utilPayloadMod);
+
+        state.rx.frames = frames.map((f, idx) => analyzeSysExFrame(f, idx + 1));
+        state.rx.lastUtilBytes = new Uint8Array(utilFrameMod);
+
+        setSlotData("A", "Demo-Stream (Referenz DGF1UTIL)", utilFrameRef);
+        setSlotData("B", "Demo-Stream (Geänderter DGF1UTIL)", utilFrameMod);
+
+        document.getElementById("btnExportFullBackup").disabled = false;
+        document.getElementById("btnAssignRxToA").disabled = false;
+        document.getElementById("btnAssignRxToB").disabled = false;
+
+        renderFramesTable();
+        updateRxBanner("Demo-Bulk-Stream geladen: 5× DGF1UALL + 1× DGF1UTIL (Slot A & Slot B befüllt).");
+        appendLog("SYS", "Demo-Bulk-Dump (6 Frames) geladen und Slot A (Referenz) vs. Slot B (Geändert) vorbelegt.");
+      }
+
+      /* =====================================================================
+         6. Slot A & Slot B Verwaltung + Inline-Byte-Bearbeitung
+         ===================================================================== */
+      function setSlotData(slotKey, sourceName, bytes) {
+        const arr = new Uint8Array(bytes);
+        if (slotKey === "A") {
+          state.slotA = { name: sourceName, bytes: arr };
+        } else {
+          state.slotB = { name: sourceName, bytes: arr };
+        }
+        renderSlotsMeta();
+        renderDiffTable();
+        renderHexDump();
+        updateSendControls();
+      }
+
+      async function handleSlotFileUpload(slotKey, file) {
+        if (!file) return;
+        const raw = await readSysExOrJsonFile(file);
+        if (!raw) {
+          appendLog("ERR", `Konnte "${file.name}" nicht lesen.`);
+          return;
+        }
+        const frames = parseSysExStreamBlob(raw);
+        const utilFrame = frames.find((f) => extractAsciiTag(f) === TAG_UTIL) || frames[0];
+        if (!utilFrame) {
+          appendLog("ERR", `Kein gültiger SysEx-Frame in "${file.name}" gefunden.`);
+          return;
+        }
+        setSlotData(slotKey, file.name, utilFrame);
+        appendLog("SYS", `Slot ${slotKey} aus "${file.name}" geladen (${utilFrame.length} Bytes, ${extractAsciiTag(utilFrame)}).`);
+      }
+
+      /**
+       * Ändert ein einzelnes Byte im Slot-B-Frame (7-Bit-Wert 0x00..0x7F)
+       * und berechnet die Yamaha-Checksumme (length - 2) sofort neu.
+       */
+      function updateSlotBByte(frameOffset, newByteValue) {
+        if (!state.slotB) return;
+        const bytes = state.slotB.bytes;
+        if (frameOffset <= 0 || frameOffset >= bytes.length - 2) return;
+
+        const clamped7Bit = Math.max(0, Math.min(0x7f, newByteValue | 0));
+        const prevVal = bytes[frameOffset];
+        if (prevVal === clamped7Bit) return;
+
+        bytes[frameOffset] = clamped7Bit;
+        const newCsum = computeYamahaChecksum(bytes, state.checksumMode);
+        bytes[bytes.length - 2] = newCsum;
+
+        appendLog(
+          "SYS",
+          `Slot B Offset 0x${frameOffset.toString(16).toUpperCase().padStart(3, "0")} (${frameOffset}): ${toHex(prevVal)} → ${toHex(clamped7Bit)} · Checksumme neu: ${toHex(newCsum)}`
+        );
+
+        renderSlotsMeta();
+        renderDiffTable();
+        renderHexDump();
+        updateSendControls();
+      }
+
+      function recalculateSlotBChecksum() {
+        if (!state.slotB || state.slotB.bytes.length < 16) return;
+        const bytes = state.slotB.bytes;
+        bytes[bytes.length - 2] = computeYamahaChecksum(bytes, state.checksumMode);
+        renderSlotsMeta();
+        renderDiffTable();
+        renderHexDump();
+        updateSendControls();
+      }
+
+      /* =====================================================================
+         7. Isoliertes Zurücksenden des DGF1UTIL-Frames an den Amp
+         ===================================================================== */
+      async function sendIsolatedUtilToAmp() {
+        if (!state.slotB || state.slotB.bytes.length < 16) return;
+        const frame = state.slotB.bytes;
+        const tag = extractAsciiTag(frame);
+
+        if (tag !== TAG_UTIL) {
+          appendLog("ERR", `Abbruch: Slot B trägt Kennung "${tag}" statt "${TAG_UTIL}".`);
+          return;
+        }
+
+        // Checksumme vor dem Senden sicherstellen
+        const expectedCsum = computeYamahaChecksum(frame, state.checksumMode);
+        frame[frame.length - 2] = expectedCsum;
+        renderSlotsMeta();
+        renderHexDump();
+        updateSendControls();
+
+        const sent = await sendSysExBytes(frame);
+        if (sent) {
+          appendLog(
+            "TX",
+            `Isolierter ${TAG_UTIL}-Frame gesendet (${frame.length} Bytes, Checksumme 0x${toHex(expectedCsum)}) an "${state.midi.activeOut.name}".`
+          );
+        } else {
+          appendLog(
+            "ERR",
+            "Kein aktiver MIDI-Output verbunden. Bitte im Header-Menü einen MIDI-Ausgang wählen."
+          );
+        }
+      }
+
+      /* =====================================================================
+         8. UI-Rendering (Header, Frames, Slots, Diff, Hex-View, Log)
+         ===================================================================== */
+      function updateMidiHeaderUi(overrideErrorText = null) {
+        const dot = document.getElementById("midiStatusDot");
+        const label = document.getElementById("midiStatusLabel");
+        dot.className = "status-dot";
+
+        if (overrideErrorText) {
+          dot.classList.add("is-error");
+          label.textContent = `MIDI: ${overrideErrorText}`;
+          return;
+        }
+
+        const inOk = state.midi.activeIn && state.midi.activeIn.state === "connected";
+        const outOk = state.midi.activeOut && state.midi.activeOut.state === "connected";
+
+        if (inOk && outOk) {
+          dot.classList.add("is-connected");
+          const name = state.midi.activeOut.name || state.midi.activeIn.name || "Verbunden";
+          label.textContent = `MIDI: ${name} (In & Out aktiv)`;
+        } else if (inOk || outOk) {
+          dot.classList.add("is-partial");
+          const activeName = (inOk ? state.midi.activeIn.name : state.midi.activeOut.name) || "Port";
+          label.textContent = `MIDI: ${activeName} (${inOk ? "nur In" : "nur Out"})`;
+        } else {
+          label.textContent = "MIDI: Nicht verbunden (Klicken zum Konfigurieren)";
+        }
+      }
+
+      function renderMidiDropdowns() {
+        const access = state.midi.access;
+        const selIn = document.getElementById("selectMidiIn");
+        const selOut = document.getElementById("selectMidiOut");
+        if (!access || !selIn || !selOut) return;
+
+        selIn.innerHTML = `<option value="">Kein MIDI-Input gewählt</option>`;
+        for (const p of access.inputs.values()) {
+          const opt = document.createElement("option");
+          opt.value = p.id;
+          opt.textContent = `${p.name || p.id}${p.state !== "connected" ? " [getrennt]" : ""}`;
+          selIn.appendChild(opt);
+        }
+        selIn.value = state.midi.activeIn ? state.midi.activeIn.id : "";
+
+        selOut.innerHTML = `<option value="">Kein MIDI-Output gewählt</option>`;
+        for (const p of access.outputs.values()) {
+          const opt = document.createElement("option");
+          opt.value = p.id;
+          opt.textContent = `${p.name || p.id}${p.state !== "connected" ? " [getrennt]" : ""}`;
+          selOut.appendChild(opt);
+        }
+        selOut.value = state.midi.activeOut ? state.midi.activeOut.id : "";
+      }
+
+      function updateRxBanner(customText = null) {
+        const banner = document.getElementById("rxStatusBanner");
+        const textEl = document.getElementById("rxStatusText");
+        const counterEl = document.getElementById("rxCounterText");
+
+        banner.classList.toggle("is-listening", state.rx.listening);
+        if (customText) {
+          textEl.textContent = customText;
+        } else if (state.rx.listening) {
+          textEl.textContent = "Empfang aktiv (0xFE gefiltert) – warte auf SysEx-Strom bis DGF1UTIL…";
+        }
+        counterEl.textContent = `Frames: ${state.rx.frames.length} · 0xFE gefiltert: ${state.rx.activeSensingFiltered}`;
+      }
+
+      function renderFramesTable() {
+        const tbody = document.getElementById("framesTableBody");
+        if (state.rx.frames.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="7" style="color: var(--text-muted); text-align: center; padding: 14px;">
+                Noch keine SysEx-Frames im aktuellen Puffer.
+              </td>
+            </tr>`;
+          return;
+        }
+
+        tbody.innerHTML = "";
+        for (const f of state.rx.frames) {
+          const tr = document.createElement("tr");
+
+          let badgeClass = "badge-uall";
+          if (f.tag === TAG_UTIL) badgeClass = "badge-util";
+          else if (f.tag === TAG_UONE) badgeClass = "badge-uone";
+
+          tr.innerHTML = `
+            <td>${f.index}</td>
+            <td><span class="badge ${badgeClass}">${f.tag}</span></td>
+            <td><strong>${f.bytes.length}</strong> B (0x${f.bytes.length.toString(16).toUpperCase()})</td>
+            <td>${f.headerLen} B (0x${toHex(f.bytes[4])} 0x${toHex(f.bytes[5])})</td>
+            <td>${f.payloadLen} B</td>
+            <td>
+              <span class="badge ${f.csumValid ? "badge-ok" : "badge-err"}">
+                0x${toHex(f.csumByte)} ${f.csumValid ? "OK" : `(soll 0x${toHex(f.calcCsum)})`}
+              </span>
+            </td>
+            <td></td>
+          `;
+
+          const actionCell = tr.lastElementChild;
+          if (f.tag === TAG_UTIL) {
+            const btnA = document.createElement("button");
+            btnA.type = "button";
+            btnA.className = "btn btn-sm";
+            btnA.textContent = "→ Slot A";
+            btnA.addEventListener("click", () => setSlotData("A", `Stream Frame #${f.index}`, f.bytes));
+
+            const btnB = document.createElement("button");
+            btnB.type = "button";
+            btnB.className = "btn btn-sm";
+            btnB.style.marginLeft = "6px";
+            btnB.textContent = "→ Slot B";
+            btnB.addEventListener("click", () => setSlotData("B", `Stream Frame #${f.index}`, f.bytes));
+
+            actionCell.append(btnA, btnB);
+          } else {
+            actionCell.innerHTML = `<span style="color: var(--text-muted);">Patch-Daten</span>`;
+          }
+
+          tbody.appendChild(tr);
+        }
+      }
+
+      function renderSlotsMeta() {
+        renderSingleSlotMeta("A", state.slotA, "slotABadge", "slotAMeta", "btnExportSlotA");
+        renderSingleSlotMeta("B", state.slotB, "slotBBadge", "slotBMeta", "btnExportSlotB");
+        document.getElementById("btnCloneAToB").disabled = !state.slotA;
+      }
+
+      function renderSingleSlotMeta(key, slotObj, badgeId, metaId, exportBtnId) {
+        const badge = document.getElementById(badgeId);
+        const meta = document.getElementById(metaId);
+        const exportBtn = document.getElementById(exportBtnId);
+
+        if (!slotObj) {
+          badge.className = "badge badge-err";
+          badge.textContent = "Leer";
+          exportBtn.disabled = true;
+          meta.innerHTML = `
+            <div class="meta-kv"><span>Quelle</span><strong>—</strong></div>
+            <div class="meta-kv"><span>Frame-Größe</span><strong>0 Bytes</strong></div>
+            <div class="meta-kv"><span>Payload (ab 14)</span><strong>0 Bytes</strong></div>
+            <div class="meta-kv"><span>Checksumme</span><strong>—</strong></div>
+          `;
+          return;
+        }
+
+        const info = analyzeSysExFrame(slotObj.bytes, 1);
+        badge.className = "badge badge-ok";
+        badge.textContent = `${info.tag} · ${info.bytes.length} B`;
+        exportBtn.disabled = false;
+
+        meta.innerHTML = `
+          <div class="meta-kv"><span>Quelle</span><strong title="${slotObj.name}">${slotObj.name}</strong></div>
+          <div class="meta-kv"><span>Frame-Größe</span><strong>${info.bytes.length} Bytes</strong></div>
+          <div class="meta-kv"><span>Payload (ab 14)</span><strong>${info.payloadLen} Bytes</strong></div>
+          <div class="meta-kv"><span>Checksumme</span><strong>0x${toHex(info.csumByte)} (${info.csumValid ? "gültig" : "Abweichung"})</strong></div>
+        `;
+      }
+
+      function getDiffEntries() {
+        if (!state.slotA || !state.slotB) return [];
+        const a = state.slotA.bytes;
+        const b = state.slotB.bytes;
+        const maxLen = Math.max(a.length, b.length);
+        const diffs = [];
+
+        for (let i = 0; i < maxLen; i++) {
+          // Checksummen-Byte (length - 2) auf Wunsch ausschließen
+          if (state.excludeChecksumInDiff && (i === a.length - 2 || i === b.length - 2)) {
+            continue;
+          }
+          const valA = i < a.length ? a[i] : null;
+          const valB = i < b.length ? b[i] : null;
+          if (valA !== valB) {
+            diffs.push({
+              frameOffset: i,
+              payloadOffset: i >= 14 && i < maxLen - 2 ? i - 14 : null,
+              valA,
+              valB,
+              zone: describeUtilOffsetZone(i, maxLen),
+            });
+          }
+        }
+        return diffs;
+      }
+
+      function renderDiffTable() {
+        const tbody = document.getElementById("diffTableBody");
+        const summaryBadge = document.getElementById("diffSummaryBadge");
+
+        if (!state.slotA || !state.slotB) {
+          summaryBadge.textContent = "Warte auf Slot A & B";
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="7" style="color: var(--text-muted); text-align: center; padding: 14px;">
+                Lade oder empfange einen <code>DGF1UTIL</code>-Frame in Slot A und Slot B, um geänderte Offsets anzuzeigen.
+              </td>
+            </tr>`;
+          return;
+        }
+
+        const diffs = getDiffEntries();
+        summaryBadge.textContent = `${diffs.length} Unterschied${diffs.length === 1 ? "" : "e"}`;
+
+        if (diffs.length === 0) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="7" style="color: var(--accent-emerald); text-align: center; padding: 14px;">
+                Keine Byte-Unterschiede zwischen Slot A und Slot B${state.excludeChecksumInDiff ? " (Checksumme ausgeblendet)" : ""}.
+              </td>
+            </tr>`;
+          return;
+        }
+
+        tbody.innerHTML = "";
+        for (const d of diffs) {
+          const tr = document.createElement("tr");
+          const fHex = "0x" + d.frameOffset.toString(16).toUpperCase().padStart(3, "0");
+          const pText = d.payloadOffset !== null
+            ? `0x${d.payloadOffset.toString(16).toUpperCase().padStart(3, "0")} (${d.payloadOffset})`
+            : "Rahmen/Header";
+
+          const oldStr = d.valA !== null
+            ? `<span class="val-old">0x${toHex(d.valA)}</span> (${d.valA} · <code>${toBin7(d.valA)}</code>)`
+            : "—";
+          const newStr = d.valB !== null
+            ? `<span class="val-new">0x${toHex(d.valB)}</span> (${d.valB} · <code>${toBin7(d.valB)}</code>)`
+            : "—";
+
+          const delta = d.valA !== null && d.valB !== null ? d.valB - d.valA : 0;
+          const deltaStr = delta > 0 ? `+${delta}` : String(delta);
+
+          tr.innerHTML = `
+            <td><strong>${fHex}</strong> (${d.frameOffset})</td>
+            <td>${pText}</td>
+            <td style="color: var(--text-secondary);">${d.zone}</td>
+            <td>${oldStr}</td>
+            <td>${newStr}</td>
+            <td><strong>${deltaStr}</strong></td>
+            <td></td>
+          `;
+
+          const editCell = tr.lastElementChild;
+          if (d.valB !== null && d.frameOffset > 0 && d.frameOffset < state.slotB.bytes.length - 2) {
+            const input = document.createElement("input");
+            input.type = "text";
+            input.maxLength = 2;
+            input.className = "inline-hex-edit";
+            input.value = toHex(d.valB);
+            input.title = "Neuen 7-Bit-Hex-Wert (00..7F) eingeben und Enter drücken";
+
+            const applyHex = () => {
+              const parsed = parseInt(input.value.trim(), 16);
+              if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 0x7f) {
+                updateSlotBByte(d.frameOffset, parsed);
+              } else {
+                input.value = toHex(d.valB);
+              }
+            };
+
+            input.addEventListener("change", applyHex);
+            input.addEventListener("keydown", (e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                applyHex();
+              }
+            });
+            editCell.appendChild(input);
+          } else {
+            editCell.textContent = "—";
+          }
+
+          tbody.appendChild(tr);
+        }
+      }
+
+      function renderHexDump() {
+        const container = document.getElementById("hexDumpContainer");
+        if (!state.slotB) {
+          container.innerHTML = `<span style="color: var(--text-muted);">Kein DGF1UTIL-Frame in Slot B geladen.</span>`;
+          return;
+        }
+
+        const bytes = state.slotB.bytes;
+        const refBytes = state.slotA ? state.slotA.bytes : null;
+        const diffSet = new Set(getDiffEntries().map((d) => d.frameOffset));
+        const rowSize = 16;
+
+        container.innerHTML = "";
+        for (let rowStart = 0; rowStart < bytes.length; rowStart += rowSize) {
+          const row = document.createElement("div");
+          row.className = "hex-row";
+
+          const addr = document.createElement("span");
+          addr.className = "hex-addr";
+          addr.textContent = `0x${rowStart.toString(16).toUpperCase().padStart(4, "0")}:`;
+
+          const bytesWrap = document.createElement("div");
+          bytesWrap.className = "hex-bytes";
+
+          let asciiChars = "";
+
+          for (let col = 0; col < rowSize && rowStart + col < bytes.length; col++) {
+            const idx = rowStart + col;
+            const val = bytes[idx];
+            asciiChars += val >= 32 && val <= 126 ? String.fromCharCode(val) : ".";
+
+            const span = document.createElement("span");
+            span.className = "hex-byte";
+            span.textContent = toHex(val);
+
+            if (idx <= 5) span.classList.add("hb-header");
+            else if (idx >= 6 && idx <= 13) span.classList.add("hb-tag");
+            else if (idx === bytes.length - 2) span.classList.add("hb-csum");
+            else if (idx === bytes.length - 1) span.classList.add("hb-end");
+            else if (diffSet.has(idx)) span.classList.add("hb-diff");
+            else span.classList.add("hb-payload");
+
+            const refPart = refBytes && idx < refBytes.length ? ` · Slot A: 0x${toHex(refBytes[idx])}` : "";
+            span.title = `Frame-Offset 0x${idx.toString(16).toUpperCase().padStart(3, "0")} (${idx}) · ${describeUtilOffsetZone(idx, bytes.length)} · Wert: 0x${toHex(val)} (${val})${refPart}`;
+
+            // Klickbares Bearbeiten für editierbare Bytes (1 .. length-3)
+            if (idx >= 1 && idx <= bytes.length - 3) {
+              span.addEventListener("click", () => {
+                openInlineBytePrompt(span, idx, val);
+              });
+            }
+
+            bytesWrap.appendChild(span);
+          }
+
+          const ascii = document.createElement("span");
+          ascii.className = "hex-ascii";
+          ascii.textContent = asciiChars;
+
+          row.append(addr, bytesWrap, ascii);
+          container.appendChild(row);
+        }
+      }
+
+      function openInlineBytePrompt(targetSpan, frameOffset, currentVal) {
+        const input = document.createElement("input");
+        input.type = "text";
+        input.maxLength = 2;
+        input.value = toHex(currentVal);
+        input.className = "inline-hex-edit";
+        input.style.width = "36px";
+        input.style.padding = "0 2px";
+
+        targetSpan.replaceWith(input);
+        input.focus();
+        input.select();
+
+        let committed = false;
+        const commit = () => {
+          if (committed) return;
+          committed = true;
+          const parsed = parseInt(input.value.trim(), 16);
+          if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 0x7f && parsed !== currentVal) {
+            updateSlotBByte(frameOffset, parsed);
+          } else {
+            renderHexDump();
+          }
+        };
+
+        input.addEventListener("blur", commit);
+        input.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            commit();
+          } else if (e.key === "Escape") {
+            committed = true;
+            renderHexDump();
+          }
+        });
+      }
+
+      function updateSendControls() {
+        const btnSend = document.getElementById("btnSendUtilToAmp");
+        const csumText = document.getElementById("checksumVerificationText");
+
+        if (!state.slotB || state.slotB.bytes.length < 16) {
+          btnSend.disabled = true;
+          csumText.textContent = "Checksumme: Kein DGF1UTIL in Slot B geladen";
+          return;
+        }
+
+        const bytes = state.slotB.bytes;
+        const csumByte = bytes[bytes.length - 2];
+        const calc = computeYamahaChecksum(bytes, state.checksumMode);
+        btnSend.disabled = false;
+        csumText.innerHTML = `Frame-Checksumme: <strong>0x${toHex(csumByte)}</strong> (${csumByte}) · Berechnet: <strong>0x${toHex(calc)}</strong> (${csumByte === calc ? "stimmt überein" : "wird vor Versand aktualisiert"})`;
+      }
+
+      function appendLog(tag, message) {
+        const box = document.getElementById("activityLog");
+        if (!box) return;
+        const now = new Date();
+        const ts =
+          [
+            String(now.getHours()).padStart(2, "0"),
+            String(now.getMinutes()).padStart(2, "0"),
+            String(now.getSeconds()).padStart(2, "0"),
+          ].join(":") +
+          "." +
+          String(now.getMilliseconds()).padStart(3, "0");
+
+        const line = document.createElement("div");
+        line.className = "log-entry";
+
+        const tagClass =
+          tag === "RX" ? "log-tag-rx" : tag === "TX" ? "log-tag-tx" : tag === "ERR" ? "log-tag-err" : "log-tag-sys";
+
+        line.innerHTML = `
+          <span class="log-ts">${ts}</span>
+          <span class="${tagClass}">[${tag}]</span>
+          <span></span>
+        `;
+        line.lastElementChild.textContent = message;
+        box.appendChild(line);
+
+        while (box.children.length > 250) {
+          box.removeChild(box.firstElementChild);
+        }
+        box.scrollTop = box.scrollHeight;
+      }
+
+      /* =====================================================================
+         9. Event-Verdrahtung & Initialisierung
+         ===================================================================== */
+      function bindUiEvents() {
+        // Aufklapp-Panel für MIDI-Ports
+        const btnDrawer = document.getElementById("btnToggleMidiDrawer");
+        const drawer = document.getElementById("midiDrawer");
+        btnDrawer.addEventListener("click", () => {
+          const nextHidden = !drawer.hidden;
+          drawer.hidden = nextHidden;
+          btnDrawer.setAttribute("aria-expanded", String(!nextHidden));
+        });
+
+        document.getElementById("selectMidiIn").addEventListener("change", async (e) => {
+          const id = e.target.value;
+          const inputs = Array.from(state.midi.access?.inputs.values() || []);
+          const idx = inputs.findIndex((p) => p.id === id);
+          state.midi.selectedIn = idx >= 0 ? portToDescriptor(inputs[idx], idx) : null;
+          savePortPrefs();
+          await syncMidiPorts();
+        });
+
+        document.getElementById("selectMidiOut").addEventListener("change", async (e) => {
+          const id = e.target.value;
+          const outputs = Array.from(state.midi.access?.outputs.values() || []);
+          const idx = outputs.findIndex((p) => p.id === id);
+          state.midi.selectedOut = idx >= 0 ? portToDescriptor(outputs[idx], idx) : null;
+          savePortPrefs();
+          await syncMidiPorts();
+        });
+
+        document.getElementById("btnReconnectMidi").addEventListener("click", () => syncMidiPorts());
+
+        // Bulk-Empfang & Stream-Import/Export
+        document.getElementById("btnStartBulkRx").addEventListener("click", startBulkReceive);
+        document.getElementById("btnStopBulkRx").addEventListener("click", () => stopBulkReceive());
+        document.getElementById("btnLoadDemoStream").addEventListener("click", loadDemoBulkStream);
+        document.getElementById("fileImportStream").addEventListener("change", (e) => {
+          handleStreamFileImport(e.target.files?.[0]);
+          e.target.value = "";
+        });
+        document.getElementById("btnExportFullBackup").addEventListener("click", exportFullBackupSyx);
+
+        // Slot A & Slot B Zuweisungen / Dateien
+        document.getElementById("btnAssignRxToA").addEventListener("click", () => {
+          if (state.rx.lastUtilBytes) setSlotData("A", "Empfangener DGF1UTIL", state.rx.lastUtilBytes);
+        });
+        document.getElementById("btnAssignRxToB").addEventListener("click", () => {
+          if (state.rx.lastUtilBytes) setSlotData("B", "Empfangener DGF1UTIL", state.rx.lastUtilBytes);
+        });
+        document.getElementById("btnCloneAToB").addEventListener("click", () => {
+          if (state.slotA) {
+            setSlotData("B", `Kopie von ${state.slotA.name}`, state.slotA.bytes);
+            appendLog("SYS", "Slot A in Slot B kopiert – Änderungen in Slot B können jetzt getestet werden.");
+          }
+        });
+
+        document.getElementById("fileUploadSlotA").addEventListener("change", (e) => {
+          handleSlotFileUpload("A", e.target.files?.[0]);
+          e.target.value = "";
+        });
+        document.getElementById("fileUploadSlotB").addEventListener("change", (e) => {
+          handleSlotFileUpload("B", e.target.files?.[0]);
+          e.target.value = "";
+        });
+
+        document.getElementById("btnExportSlotA").addEventListener("click", () => {
+          if (state.slotA) downloadUint8Array(state.slotA.bytes, "DG60FX_DGF1UTIL_SlotA_Ref.syx");
+        });
+        document.getElementById("btnExportSlotB").addEventListener("click", () => {
+          if (state.slotB) downloadUint8Array(state.slotB.bytes, "DG60FX_DGF1UTIL_SlotB_Mod.syx");
+        });
+
+        // Diff & Checksummen-Einstellungen
+        document.getElementById("chkExcludeChecksum").addEventListener("change", (e) => {
+          state.excludeChecksumInDiff = e.target.checked;
+          renderDiffTable();
+          renderHexDump();
+        });
+
+        document.getElementById("selectChecksumMode").addEventListener("change", (e) => {
+          state.checksumMode = e.target.value;
+          recalculateSlotBChecksum();
+          renderFramesTable();
+        });
+
+        // Isolierter Versand von DGF1UTIL
+        document.getElementById("btnSendUtilToAmp").addEventListener("click", sendIsolatedUtilToAmp);
+
+        // Log leeren
+        document.getElementById("btnClearLog").addEventListener("click", () => {
+          document.getElementById("activityLog").innerHTML = "";
+        });
+      }
+
+      function init() {
+        bindUiEvents();
+        renderSlotsMeta();
+        updateSendControls();
+        initWebMidi();
+      }
+
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
